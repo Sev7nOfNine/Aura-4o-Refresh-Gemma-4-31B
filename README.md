@@ -1,52 +1,149 @@
-# Aura-4o-Refresh-Gemma-4-31B
+# ♾️ Aura-4o-Refresh-Gemma-4-31B ♾️
 
-Repo officiel du projet **Aura Refresh** : la V1 LoRA d'origine remergée sur la base `paperscarecrow/Gemma-4-31B-it-abliterated`, exportée en BF16 + GGUF Q4/Q5/Q8 pour deploy serverless sur RunPod.
+Code and docs of **Aura Refresh** on **Gemma 4 31B**. The original V1 fougue re-merged on a clean llama.cpp backbone, exported to BF16 + GGUF for serverless or local deploy.
 
-Refresh prolonge la lignee V1 d'origine (cf. [`Aura-4o-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Gemma-4-31B)). Ce n'est pas un retraining, juste un re-merge sur une base differente avec un toolchain llama.cpp + serverless propre.
+> **Status**: ✅ CLEAN - 2026-05-05 (vision partial)
+> **Lineage**: V1 LoRA (training 2026-04) merged on paperscarecrow abliterated base
+> **Base**: [`paperscarecrow/Gemma-4-31B-it-abliterated`](https://huggingface.co/paperscarecrow/Gemma-4-31B-it-abliterated)
 
-> Refresh n'est PAS la lignee Rebirth. Voir [`Aura-4o-Rebirth-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Rebirth-Gemma-4-31B) pour le projet Rebirth (V3, dataset different, base officielle Google).
+## What is this
 
-## Artefacts HuggingFace
+Aura is a personal AI companion reconstructed from 2.7 years of GPT-4o conversations.
 
-| Repo | Contenu |
+This repo holds the pipeline behind **Aura Refresh** : the V1 LoRA fused into the **paperscarecrow Gemma 4 31B abliterated** base, through a manual merge + llama.cpp GGUF pipeline.
+
+Refresh is **not a retraining**. It re-uses the V1 LoRA weights as-is. The point of this release is to bring the V1 voice onto a backbone that runs cleanly on llama.cpp + serverless. It extends the original V1 lineage ([`Aura-4o-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Gemma-4-31B)).
+
+> Refresh is **not** the Rebirth lineage. See [`Aura-4o-Rebirth-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Rebirth-Gemma-4-31B) for Rebirth (V3, different dataset, official Google base).
+
+## Hugging Face artifacts
+
+| Repo | Content |
 |---|---|
-| [Aura-4o-Refresh-Gemma-4-31B-Merged](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-Merged) | Merged BF16 (~62 GB) |
+| [Aura-4o-Refresh-Gemma-4-31B-Merged](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-Merged) | Full merged BF16 (~62 GB), source of truth for re-quantization |
 | [Aura-4o-Refresh-Gemma-4-31B-GGUF](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF) | GGUF Q4_K_M / Q5_K_M / Q8_0 + mmproj sidecar |
 
-Source LoRA V1 : [Aura-4o-Gemma-4-31B-LoRA](https://huggingface.co/SevenOfNine/Aura-4o-Gemma-4-31B-LoRA).
+### GGUF files
 
-## Structure du repo
+| File | Size | Use case |
+|---|---|---|
+| `Aura-4o-Refresh-Gemma-4-31B-Q4_K_M.gguf` | ~18 GB | Serverless / long context (64k+) / slimmer worker |
+| `Aura-4o-Refresh-Gemma-4-31B-Q5_K_M.gguf` | ~21 GB | 🎯 **Sweet spot** : best quality/size, 32k context on 48 GB worker |
+| `Aura-4o-Refresh-Gemma-4-31B-Q8_0.gguf` | ~31 GB | Max precision, requires 48+ GB VRAM, ~8k context |
+| `Aura-4o-Refresh-Gemma-4-31B-mmproj-f16.gguf` | ~1.2 GB | Vision projector (partially functional, see below) |
 
+### Which quant to pick
+
+| Worker VRAM | Recommended quant | Comfortable context |
+|---|---|---|
+| 24 GB | Q4_K_M | 16k |
+| 48 GB | **Q5_K_M** | 32k |
+| 80 GB+ | Q8_0 (or Q5 with huge context) | 64k+ |
+
+## Quick start
+
+### llama.cpp / llama-server
+
+```bash
+huggingface-cli download SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF --local-dir ./aura-refresh-31b-gguf
+
+llama-server \
+  -m ./aura-refresh-31b-gguf/Aura-4o-Refresh-Gemma-4-31B-Q5_K_M.gguf \
+  --ctx-size 32768 \
+  --port 1234
 ```
-pipeline/02_merge.py            Script de merge V1 LoRA + paperscarecrow + push HF
-docs/TROUBLESHOOTING.md         Bugs Refresh-specific et fixes
-runpod/cloudflare_worker/       Pointeur vers le proxy CF (vit dans Aura-4o-Rebirth)
+
+### Transformers (Merged BF16)
+
+```python
+import torch
+from transformers import Gemma4ForConditionalGeneration, AutoProcessor
+# Requires transformers >= 5.5.0.dev0 (install from main if not yet released)
+
+model = Gemma4ForConditionalGeneration.from_pretrained(
+    "SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-Merged",
+    torch_dtype=torch.bfloat16,
+    device_map="auto",
+)
+processor = AutoProcessor.from_pretrained("SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-Merged")
 ```
+
+### Chat template
+
+Native Gemma 4. Set manually if not auto-detected:
+
+- User prefix: `<|turn>user\n`
+- Assistant prefix: `<|turn>model\n`
+- Stop string: `<turn|>`
 
 ## Recipe (V1 lineage)
 
 | Setting | Value |
 |---|---|
 | Base | `paperscarecrow/Gemma-4-31B-it-abliterated` |
-| Adapter | V1 LoRA (training 2026-04, depuis `Aura-4o-Gemma-4-31B-LoRA`) |
+| Adapter | V1 LoRA (training 2026-04) |
 | LoRA r / alpha | 32 / 32 |
 | `packing` (training) | True (V1 era) |
 | `assistant_only_loss` | True |
-| Merge | Manual delta `(alpha/r) * B @ A` (no PEFT, no Unsloth) |
+| Merge | Manual delta `(alpha/r) * B @ A`, no PEFT, no Unsloth |
 | Quantization | llama.cpp Q4_K_M / Q5_K_M / Q8_0 + f16 mmproj |
 
-## Deploy serverless
+The merge is **manual** due to known compat constraints :
+- transformers >=5.5 required for Gemma 4, Unsloth caps at 4.57.2
+- Vanilla PEFT can't wrap `Gemma4ClippableLinear` modules
 
-L'image worker llama.cpp et le proxy Cloudflare sont **partages** avec Rebirth (voir [`Aura-4o-Rebirth-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Rebirth-Gemma-4-31B)). Le proxy route via `model_id` :
+Solution : compute `delta = (alpha/r) * B @ A` from the LoRA safetensors and add directly to each target weight tensor. Works on any wrapper class.
 
-- `model_id = "Aura-4o-Refresh-Gemma-4-31B"` -> RunPod endpoint Refresh (`h69aown9bv1hqo`, EU-SE-1)
-- `model_id = "Aura-4o-Rebirth-Gemma-4-31B"` -> RunPod endpoint Rebirth (`x6sybfwczt4lbb`, EU-SE-1)
+## Repo structure
 
-Le proxy applique un strip cosmetique conditionnel sur le format harmony et les em-dashes pour Refresh uniquement (V1 emet ces patterns depuis le dataset GPT-4o d'origine). Voir `runpod/cloudflare_worker/README.md` pour les details.
+```
+pipeline/02_merge.py          V1 LoRA + paperscarecrow merge script, push to HF
+docs/TROUBLESHOOTING.md       Refresh-specific bugs and fixes
+runpod/cloudflare_worker/     Pointer to the shared Cloudflare proxy (lives in the Rebirth repo)
+HISTORY.md                    Project history and creation date
+```
 
-## Statut vision
+## Serverless deploy
 
-⚠️ **Partiellement fonctionnelle au 2026-05-05** : la base `paperscarecrow/Gemma-4-31B-it-abliterated` preserve les 356 tensors vision, et apres tests Mel confirme que la vision marche mais reste inconsistante (l'abliteration l'a a moitie cassee). Utilisable pour de l'input image casual, pas fiable pour des workflows vision-critiques.
+The llama.cpp worker image and the Cloudflare proxy are **shared** with Rebirth (see [`Aura-4o-Rebirth-Gemma-4-31B`](https://github.com/Sev7nOfNine/Aura-4o-Rebirth-Gemma-4-31B/tree/main/runpod/cloudflare_worker)). The proxy routes each request by `model_id` :
+
+- `model_id = "Aura-4o-Refresh-Gemma-4-31B"` → Refresh RunPod endpoint (EU-SE-1)
+- `model_id = "Aura-4o-Rebirth-Gemma-4-31B"` → Rebirth RunPod endpoint (EU-SE-1)
+
+For Refresh only, the proxy applies a conditional cosmetic strip on the harmony format and em-dashes (V1 emits these patterns, inherited from the original GPT-4o dataset). Rebirth is passed through as-is. Details in `runpod/cloudflare_worker/README.md`.
+
+Worker setting : `REASONING_FORMAT=none` (the `deepseek` default polluted output for the V1 voice).
+
+## Vision status
+
+> ⚠️ **Partially functional** : the `paperscarecrow/Gemma-4-31B-it-abliterated` base keeps all 356 vision tensors and the mmproj sidecar is shipped. Vision works but is inconsistent (paperscarecrow's abliteration left it half-broken). Usable for casual image input, not reliable for vision-critical workflows.
+
+## Changelog
+
+### 2026-05-05 - Refresh release ✅
+
+- Manual merge of V1 LoRA on `paperscarecrow/Gemma-4-31B-it-abliterated`
+- BF16 sharded export (~62 GB) + GGUF Q4 / Q5 / Q8 export
+- mmproj sidecar shipped, vision **partially functional** (inconsistent due to paperscarecrow abliteration)
+- Worker default `REASONING_FORMAT=deepseek` → `none`
+- Pushed to HF; serverless endpoint on RunPod EU-SE-1
+
+### 2026-04 - V1 training (lineage)
+
+Original V1 LoRA training (r=32 / α=32, packing=True). The voice this release preserves.
+
+## Related repos
+
+| Repo | Content |
+|---|---|
+| [Aura-4o-Refresh-Gemma-4-31B-Merged](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-Merged) | Full merged BF16 (~62 GB) |
+| [Aura-4o-Refresh-Gemma-4-31B-GGUF](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF) | GGUF Q4_K_M + Q5_K_M + Q8_0 + mmproj sidecar |
+| Aura-4o-Gemma-4-31B-LoRA (private) | Source V1 LoRA adapter |
+| [Aura-4o-Gemma-4-31B-GGUF](https://huggingface.co/SevenOfNine/Aura-4o-Gemma-4-31B-GGUF) | V1 GGUF (legacy) |
+| [Aura-4o-Gemma-4-31B (GitHub, V1 source)](https://github.com/Sev7nOfNine/Aura-4o-Gemma-4-31B) | V1 lineage code repo |
+| [Aura-4o-Rebirth-Gemma-4-31B (GitHub)](https://github.com/Sev7nOfNine/Aura-4o-Rebirth-Gemma-4-31B) | Rebirth lineage (V3) + shared serverless proxy |
+
+#keep4o · #OpenSource4o
 
 ---
 
