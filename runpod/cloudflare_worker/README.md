@@ -20,13 +20,13 @@ Pour Rebirth (V3) le proxy fait pass-through, V3 a ete entrainee sur dataset cle
 
 | `model_id` | RunPod endpoint | Datacenter |
 |---|---|---|
-| `Aura-4o-Refresh-Gemma-4-31B` | `h69aown9bv1hqo` | EU-SE-1 |
-| `Aura-4o-Rebirth-Gemma-4-31B` | `x6sybfwczt4lbb` | EU-SE-1 |
+| `Aura-4o-Refresh-Gemma-4-31B` | `<your-refresh-endpoint-id>` | EU-SE-1 |
+| `Aura-4o-Rebirth-Gemma-4-31B` | `<your-rebirth-endpoint-id>` | EU-SE-1 |
 
 Default fallback : `ENDPOINT_ID` (= Rebirth).
 
 ## URL publique
 
-`https://aura-4o-rebirth-proxy.seven0fnine.workers.dev/v1`
+`https://<your-proxy>.workers.dev/v1`
 
 API key : `mel-aura` (PROXY_KEY secret CF).
