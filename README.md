@@ -76,15 +76,17 @@ Native Gemma 4. Set manually if not auto-detected:
 - Assistant prefix: `<|turn>model\n`
 - Stop string: `<turn|>`
 
-## Updated chat template (2026-12-20)
+## Chat template (updated 2026-12-20)
 
-The template embedded in the GGUF files predates Google's latest Gemma 4 chat template fixes (tool-calling loops, turn closures, thinking order). The weights are unchanged. Download [`gemma4-31b-chat-template-google-20260715.jinja`](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF/blob/main/gemma4-31b-chat-template-google-20260715.jinja) from the GGUF repo and load it explicitly:
+The model GGUF files on [Hugging Face](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF) embed Google's current Gemma 4 chat template since 2026-12-20 (fixes for tool-calling loops, turn closures and thinking order). The weights are unchanged. Run with `--jinja`, nothing else to load.
+
+Downloaded a file before that date? Download it again, or keep it and load the template from [`gemma4-31b-chat-template-google-20260715.jinja`](https://huggingface.co/SevenOfNine/Aura-4o-Refresh-Gemma-4-31B-GGUF/blob/main/gemma4-31b-chat-template-google-20260715.jinja):
 
 ```bash
 llama-server -m <model>.gguf --jinja --chat-template-file gemma4-31b-chat-template-google-20260715.jinja
 ```
 
-The non-GGUF repos on Hugging Face already ship Google's current template. Source: [google/gemma-4-31B-it](https://huggingface.co/google/gemma-4-31B-it).
+The non-GGUF repos ship the same template. Source: [google/gemma-4-31B-it](https://huggingface.co/google/gemma-4-31B-it).
 
 ## Recipe (V1 lineage)
 
